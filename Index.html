@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Little Note For You 💌</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Nunito & Pacifico for soft, warm, playful typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti for celebratory heart/sparkle bursts -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #fff0f5 0%, #ffe4e8 50%, #fdf2f8 100%);
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-script { font-family: 'Pacifico', cursive; }
+
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) scale(0.8) rotate(0deg); opacity: 0; }
+            20% { opacity: 0.6; }
+            80% { opacity: 0.6; }
+            100% { transform: translateY(-15vh) scale(1.2) rotate(25deg); opacity: 0; }
+        }
+
+        .floating-heart {
+            position: fixed;
+            bottom: -10%;
+            pointer-events: none;
+            z-index: 0;
+            animation: floatUp linear infinite;
+        }
+
+        @keyframes cardPop {
+            0% { opacity: 0; transform: scale(0.9) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .animate-card { animation: cardPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+        @keyframes gentleBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        .animate-gentle-bounce { animation: gentleBounce 2.2s ease-in-out infinite; }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            15% { transform: scale(1.18); }
+            30% { transform: scale(1); }
+            45% { transform: scale(1.12); }
+        }
+
+        .animate-heartbeat { animation: heartbeat 1.8s infinite; }
+
+        .btn-bouncy {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .btn-bouncy:active { transform: scale(0.94); }
+
+        .dodge-btn {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 relative text-rose-950">
+    <div id="hearts-bg" class="fixed inset-0 overflow-hidden pointer-events-none z-0"></div>
+
+    <main class="w-full max-w-md bg-white/85 backdrop-blur-md rounded-3xl shadow-2xl shadow-rose-200/70 border-2 border-rose-100 p-6 sm:p-8 relative z-10 text-center overflow-hidden">
+        <div id="progress-dots" class="flex justify-center gap-2 mb-6 hidden">
+            <span class="dot w-2.5 h-2.5 rounded-full bg-rose-400 transition-all duration-300"></span>
+            <span class="dot w-2.5 h-2.5 rounded-full bg-rose-200 transition-all duration-300"></span>
+            <span class="dot w-2.5 h-2.5 rounded-full bg-rose-200 transition-all duration-300"></span>
+            <span class="dot w-2.5 h-2.5 rounded-full bg-rose-200 transition-all duration-300"></span>
+        </div>
+
+        <div id="step-container" class="min-h-[340px] flex flex-col items-center justify-center"></div>
+
+        <div id="plead-banner" class="mt-4 min-h-[28px] text-sm font-bold text-rose-500 transition-opacity duration-300 opacity-0"></div>
+    </main>
+
+    <script>
+        let currentStep = 0;
+        let noClickCount = 0;
+        let yesScale = 1;
+
+        const stepContainer = document.getElementById('step-container');
+        const pleadBanner = document.getElementById('plead-banner');
+        const progressDots = document.getElementById('progress-dots');
+        const dots = document.querySelectorAll('.dot');
+
+        const illustrations = {
+            envelope: `
+                <div class="w-28 h-28 mx-auto mb-4 bg-rose-100 rounded-full flex items-center justify-center shadow-inner animate-gentle-bounce">
+                    <svg class="w-16 h-16 text-rose-500" viewBox="0 0 64 64" fill="none">
+                        <rect x="6" y="14" width="52" height="36" rx="8" fill="#FFE4E6" stroke="#F43F5E" stroke-width="3"/>
+                        <path d="M8 18L32 35L56 18" stroke="#F43F5E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M32 28C32 28 25 22 25 18.5C25 16.5 26.5 15 28.5 15C30 15 31.3 15.9 32 17.2C32.7 15.9 34 15 35.5 15C37.5 15 39 16.5 39 18.5C39 22 32 28 32 28Z" fill="#E11D48"/>
+                    </svg>
+                </div>`,
+            puppyEyes: `<div class="w-28 h-28 mx-auto mb-4 bg-amber-50 rounded-full flex items-center justify-center shadow-inner animate-gentle-bounce text-6xl">🥺</div>`,
+            giftBox: `<div class="w-28 h-28 mx-auto mb-4 bg-pink-100 rounded-full flex items-center justify-center shadow-inner animate-gentle-bounce text-6xl">🎁</div>`,
+            loveLetter: `<div class="w-24 h-24 mx-auto mb-3 bg-rose-100 rounded-full flex items-center justify-center shadow-inner animate-heartbeat text-5xl">💌</div>`,
+            shyHeart: `<div class="w-28 h-28 mx-auto mb-4 bg-rose-50 rounded-full flex items-center justify-center shadow-inner animate-gentle-bounce text-6xl">🥰</div>`,
+            celebration: `<div class="w-32 h-32 mx-auto mb-4 bg-gradient-to-tr from-rose-200 to-pink-100 rounded-full flex items-center justify-center shadow-lg animate-heartbeat text-6xl">🤗❤️</div>`
+        };
+
+        const step1Pleads = [
+            "Don't lie, I know you're a little mad! Click Yes 🥺",
+            "Arey 'No' mat dabao, Yes pe click karo! 🙈",
+            "Please come home babe, click Yes! ❤️",
+            "Maan jao aap! 'No' button abhi chutti pe hai 😜"
+        ];
+
+        const step2Pleads = [
+            "Are you sure? It's really cute! Click Yes! 🎁",
+            "Arey dekho toh sahi kya hai! Click Yes 🥺",
+            "No option is invalid today! Tap Yes ❤️",
+            "Please babe, just click Yes! ✨"
+        ];
+
+        const step4Pleads = [
+            "Arey maan jao na! 😭",
+            "Ek aur extra tight hug milega! 🤗",
+            "Please click Yes! 🥺💕",
+            "Error 404: 'No' not allowed! 😜",
+            "Ab toh gussa thook do babe! ❤️"
+        ];
+
+        function createFloatingHearts() {
+            const container = document.getElementById('hearts-bg');
+            const heartSymbols = ['❤️', '💕', '💖', '🌸', '✨', '💗'];
+            for (let i = 0; i < 18; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'floating-heart';
+                heart.innerText = heartSymbols[Math.floor(Math.random() * heartSymbols.length)];
+                heart.style.left = `${Math.random() * 100}%`;
+                heart.style.fontSize = `${Math.random() * 16 + 14}px`;
+                heart.style.animationDuration = `${Math.random() * 8 + 7}s`;
+                heart.style.animationDelay = `${Math.random() * 6}s`;
+                container.appendChild(heart);
+            }
+        }
+
+        function fireHeartsConfetti(big = false) {
+            if (typeof confetti === 'function') {
+                const count = big ? 120 : 50;
+                confetti({
+                    particleCount: count,
+                    spread: big ? 90 : 65,
+                    origin: { y: 0.6 },
+                    colors: ['#f43f5e', '#fb7185', '#fda4af', '#f472b6', '#fbbf24']
+                });
+            }
+        }
+
+        function updateProgress(stepIndex) {
+            if (stepIndex === 0 || stepIndex === 5) {
+                progressDots.classList.add('hidden');
+                return;
+            }
+            progressDots.classList.remove('hidden');
+            dots.forEach((dot, idx) => {
+                if (idx < stepIndex) {
+                    dot.classList.remove('bg-rose-200', 'w-2.5');
+                    dot.classList.add('bg-rose-500', 'w-6');
+                } else {
+                    dot.classList.remove('bg-rose-500', 'w-6');
+                    dot.classList.add('bg-rose-200', 'w-2.5');
+                }
+            });
+        }
+
+        function showPlead(messagesArray) {
+            const msg = messagesArray[noClickCount % messagesArray.length];
+            pleadBanner.textContent = msg;
+            pleadBanner.classList.remove('opacity-0');
+            pleadBanner.classList.add('opacity-100');
+        }
+
+        function clearPlead() {
+            pleadBanner.classList.remove('opacity-100');
+            pleadBanner.classList.add('opacity-0');
+            noClickCount = 0;
+            yesScale = 1;
+        }
+
+        function dodgeNoButton(noBtn, yesBtn, messagesArray) {
+            noClickCount++;
+            showPlead(messagesArray);
+            yesScale = Math.min(yesScale + 0.12, 1.55);
+            if (yesBtn) yesBtn.style.transform = `scale(${yesScale})`;
+
+            const maxX = 85;
+            const maxY = 55;
+            const randomX = (Math.random() * 2 - 1) * maxX;
+            const randomY = (Math.random() * 2 - 1) * maxY;
+            noBtn.style.transform = `translate(${randomX}px, ${randomY}px)`;
+        }
+
+        function renderStep(step) {
+            currentStep = step;
+            clearPlead();
+            updateProgress(step);
+
+            let html = '';
+
+            if (step === 0) {
+                html = `
+                    <div class="animate-card w-full">
+                        ${illustrations.envelope}
+                        <h1 class="font-script text-3xl sm:text-4xl text-rose-600 mb-3">A Little Note For You...</h1>
+                        <p class="text-rose-800/80 text-base sm:text-lg mb-8 leading-relaxed">
+                            I made something tiny just to bring a smile back to your face. Ready? 💕
+                        </p>
+                        <button onclick="renderStep(1)" class="btn-bouncy w-full sm:w-auto px-10 py-3.5 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-extrabold text-lg rounded-full shadow-lg shadow-rose-300/60 cursor-pointer">
+                            Start ✨
+                        </button>
+                    </div>`;
+            } else if (step === 1) {
+                html = `
+                    <div class="animate-card w-full">
+                        ${illustrations.puppyEyes}
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-rose-600 mb-2">Come home babe 🥺</h2>
+                        <p class="text-rose-900 font-semibold text-base sm:text-lg mb-2">Are you still angry with me?</p>
+                        <div class="bg-rose-50/90 border border-rose-200 rounded-2xl p-3.5 mb-7">
+                            <p class="text-rose-700 text-sm sm:text-base font-bold italic">
+                                "I know you are angry, but please come home. Man jao aap." 💕
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-center gap-4 relative min-h-[64px]">
+                            <button id="yes-btn" onclick="renderStep(2)" class="btn-bouncy px-8 py-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white font-extrabold text-lg rounded-full shadow-md shadow-rose-300 cursor-pointer z-10">Yes ❤️</button>
+                            <button id="no-btn" class="dodge-btn px-7 py-3 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-base rounded-full border border-rose-200 cursor-pointer">No 😤</button>
+                        </div>
+                    </div>`;
+            } else if (step === 2) {
+                html = `
+                    <div class="animate-card w-full">
+                        ${illustrations.giftBox}
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-rose-600 mb-3">Yes, I know you are angry...</h2>
+                        <p class="text-rose-800 text-lg sm:text-xl font-bold mb-7 leading-snug">Come, I have something for you! 🎁❤️</p>
+                        <div class="flex flex-wrap items-center justify-center gap-4 relative min-h-[64px]">
+                            <button id="yes-btn" onclick="handleGiftYes()" class="btn-bouncy px-8 py-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white font-extrabold text-lg rounded-full shadow-md shadow-rose-300 cursor-pointer z-10">Yes, show me! 🥰</button>
+                            <button id="no-btn" class="dodge-btn px-7 py-3 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-base rounded-full border border-rose-200 cursor-pointer">No 🙈</button>
+                        </div>
+                    </div>`;
+            } else if (step === 3) {
+                html = `
+                    <div class="animate-card w-full text-center">
+                        ${illustrations.loveLetter}
+                        <h2 class="font-script text-2xl sm:text-3xl text-rose-600 mb-3">For My Favorite Person ❤️</h2>
+                        <div class="bg-gradient-to-br from-rose-50 to-pink-50 border-2 border-rose-200/80 rounded-2xl p-4 sm:p-5 text-left shadow-inner mb-6 space-y-2.5">
+                            <p class="text-rose-900 text-sm sm:text-base leading-relaxed font-semibold">
+                                Even when we have little misunderstandings, you are still the best part of my every single day. 🌟
+                            </p>
+                            <p class="text-rose-800 text-sm sm:text-base leading-relaxed">
+                                Home feels incomplete without your smile and your warmth. I promise unlimited hugs, your favorite treats, and zero drama when you get back! 🤗🍫
+                            </p>
+                            <p class="text-rose-600 font-extrabold text-sm sm:text-base pt-1 text-center">
+                                I love you endlessly! Come home soon! 💕
+                            </p>
+                        </div>
+                        <button onclick="renderStep(4)" class="btn-bouncy w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white font-extrabold text-base sm:text-lg rounded-full shadow-lg shadow-rose-300/60 cursor-pointer">Continue 💌</button>
+                    </div>`;
+            } else if (step === 4) {
+                html = `
+                    <div class="animate-card w-full">
+                        ${illustrations.shyHeart}
+                        <p class="text-rose-500 font-bold text-sm uppercase tracking-wider mb-1">Tell me honestly...</p>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-rose-600 mb-2">Are you satisfied now? 💕</h2>
+                        <p class="text-rose-900 font-bold text-lg sm:text-xl mb-7">Now tum maan gaye? 🥺👉👈</p>
+                        <div class="flex flex-wrap items-center justify-center gap-4 relative min-h-[72px]">
+                            <button id="yes-btn" onclick="handleFinalYes()" class="btn-bouncy px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-extrabold text-lg rounded-full shadow-md shadow-emerald-200 cursor-pointer z-10">Yes, maan gaya! ❤️</button>
+                            <button id="no-btn" class="dodge-btn px-6 py-3 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-sm sm:text-base rounded-full border border-rose-200 cursor-pointer">No, not satisfied 😒</button>
+                        </div>
+                    </div>`;
+            } else if (step === 5) {
+                html = `
+                    <div class="animate-card w-full">
+                        ${illustrations.celebration}
+                        <h1 class="font-script text-3xl sm:text-4xl text-rose-600 mb-3">Yay! I Knew It! 🎉</h1>
+                        <p class="text-rose-900 font-bold text-lg sm:text-xl mb-2">Thank you for forgiving me, babe! ❤️</p>
+                        <p class="text-rose-700 text-sm sm:text-base mb-8 leading-relaxed">
+                            Now hurry up and come home so I can give you the biggest hug ever! 😘✨
+                        </p>
+                        <button onclick="renderStep(0)" class="btn-bouncy px-7 py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-sm rounded-full border border-rose-200 cursor-pointer">Read Again ↺</button>
+                    </div>`;
+            }
+
+            stepContainer.innerHTML = html;
+
+            const noBtn = document.getElementById('no-btn');
+            const yesBtn = document.getElementById('yes-btn');
+
+            if (noBtn) {
+                const pleads = step === 1 ? step1Pleads : (step === 2 ? step2Pleads : step4Pleads);
+                noBtn.addEventListener('mouseenter', () => dodgeNoButton(noBtn, yesBtn, pleads));
+                noBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    dodgeNoButton(noBtn, yesBtn, pleads);
+                });
+            }
+        }
+
+        function handleGiftYes() {
+            fireHeartsConfetti(false);
+            renderStep(3);
+        }
+
+        function handleFinalYes() {
+            fireHeartsConfetti(true);
+            setTimeout(() => fireHeartsConfetti(true), 350);
+            renderStep(5);
+        }
+
+        window.onload = () => {
+            createFloatingHearts();
+            renderStep(0);
+        };
+    </script>
+</body>
+</html>
